@@ -49,12 +49,25 @@ import           Web.Internal.HttpApiData
 --
 -- >>> :set -XOverloadedStrings
 -- >>> import Control.Applicative
+-- >>> import Data.ByteString.Builder (toLazyByteString)
 -- >>> import Data.Time.Compat
 -- >>> import Data.Int
 -- >>> import Data.Text (Text)
 -- >>> import Data.Version
 
 -- $examples
+--
+-- When constructing a URL, encode each component once. A slash in a
+-- path segment and an ampersand in a query value are part of the data.
+--
+-- >>> toUrlPiece ("a/b c" :: Text)
+-- "a/b c"
+-- >>> toLazyByteString (toEncodedUrlPiece ("a/b c" :: Text))
+-- "a%2Fb%20c"
+-- >>> toQueryParam ("a+b&c" :: Text)
+-- "a+b&c"
+-- >>> toLazyByteString (toEncodedQueryParam ("a+b&c" :: Text))
+-- "a%2Bb%26c"
 --
 -- Booleans:
 --

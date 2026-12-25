@@ -82,19 +82,25 @@ import           TextShow                     (TextShow, showt)
 -- >>> data BasicAuthToken = BasicAuthToken Text deriving (Show)
 -- >>> instance FromHttpApiData BasicAuthToken where parseHeader h = BasicAuthToken <$> parseHeaderWithPrefix "Basic " h; parseQueryParam p = BasicAuthToken <$> parseQueryParam p
 
--- | Convert value to HTTP API data.
+-- | Convert a value to HTTP API data.
+--
+-- Use 'toUrlPiece' and 'toQueryParam' when a framework encodes the URL
+-- for you. When building the URL yourself, use 'toEncodedUrlPiece' for
+-- a path segment and 'toEncodedQueryParam' for a query parameter value.
+-- Encoding twice turns a percent sign in an escape sequence into @%25@.
 --
 -- __WARNING__: Do not derive this using @DeriveAnyClass@ as the generated
 -- instance will loop indefinitely.
 class ToHttpApiData a where
   {-# MINIMAL toUrlPiece | toQueryParam #-}
-  -- | Convert to URL path piece.
+  -- | Render one path segment as text, without percent-encoding.
+  -- See also 'toEncodedUrlPiece'.
   toUrlPiece :: a -> Text
   toUrlPiece = toQueryParam
 
-  -- | Convert to a URL path piece, making sure to encode any special chars.
+  -- | Percent-encode one path segment, including any slashes in the value.
   -- The default definition uses @'H.urlEncodeBuilder' 'False'@
-  -- but this may be overriden with a more efficient version.
+  -- but this may be overridden with a more efficient version.
   toEncodedUrlPiece :: a -> BS.Builder
   toEncodedUrlPiece = H.urlEncodeBuilder False . encodeUtf8 . toUrlPiece
 
@@ -102,13 +108,14 @@ class ToHttpApiData a where
   toHeader :: a -> ByteString
   toHeader = encodeUtf8 . toUrlPiece
 
-  -- | Convert to query param value.
+  -- | Render one query parameter value as text, without percent-encoding.
+  -- See also 'toEncodedQueryParam'.
   toQueryParam :: a -> Text
   toQueryParam = toUrlPiece
 
-  -- | Convert to URL query param,
+  -- | Percent-encode one query parameter value, including any @&@ and @=@.
   -- The default definition uses @'H.urlEncodeBuilder' 'True'@
-  -- but this may be overriden with a more efficient version.
+  -- but this may be overridden with a more efficient version.
   --
   -- @since 0.5.1
   toEncodedQueryParam :: a -> BS.Builder
@@ -120,7 +127,7 @@ class ToHttpApiData a where
 -- instance will loop indefinitely.
 class FromHttpApiData a where
   {-# MINIMAL parseUrlPiece | parseQueryParam #-}
-  -- | Parse URL path piece.
+  -- | Parse a path segment after percent-decoding.
   parseUrlPiece :: Text -> Either Text a
   parseUrlPiece = parseQueryParam
 
@@ -128,7 +135,7 @@ class FromHttpApiData a where
   parseHeader :: ByteString -> Either Text a
   parseHeader = parseUrlPiece <=< (left (T.pack . show) . decodeUtf8')
 
-  -- | Parse query param value.
+  -- | Parse a query parameter value after percent-decoding.
   parseQueryParam :: Text -> Either Text a
   parseQueryParam = parseUrlPiece
 
