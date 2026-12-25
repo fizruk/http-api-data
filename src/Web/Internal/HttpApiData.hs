@@ -72,6 +72,7 @@ import           TextShow                     (TextShow, showt)
 -- $setup
 -- >>> :set -XOverloadedStrings
 -- >>> import Data.Text (Text)
+-- >>> import qualified Data.Text as T
 -- >>> import Data.Word (Word8)
 -- >>> import Data.Text.Read (decimal)
 -- >>> import Data.Time.Compat
@@ -204,10 +205,8 @@ parseMaybeTextData parse input =
     Just val -> Right val
 
 #if USE_TEXT_SHOW
--- | /Lower case/.
---
--- Convert to URL piece using @'TextShow'@ instance.
--- The result is always lower cased.
+-- | Render a value using its 'TextShow' instance and convert the result
+-- to lower case. To preserve case, use @'showt'@.
 --
 -- >>> showTextData True
 -- "true"
@@ -226,10 +225,8 @@ parseMaybeTextData parse input =
 showTextData :: TextShow a => a -> Text
 showTextData = T.toLower . showt
 #else
--- | /Lower case/.
---
--- Convert to URL piece using @'Show'@ instance.
--- The result is always lower cased.
+-- | Render a value using its 'Show' instance and convert the result
+-- to lower case. To preserve case, use @'T.pack' . 'show'@.
 --
 -- >>> showTextData True
 -- "true"
@@ -397,13 +394,16 @@ parseBoundedHeader bs = case lookupBoundedEnumOf toHeader bs of
 -- >>> readTextData "1991-06-02" :: Either Text Day
 -- Right 1991-06-02
 --
--- This parser is case sensitive and will not match @'showTextData'@
--- in presence of letters:
+-- This parser is case sensitive. To preserve the spelling expected by
+-- a derived 'Read' instance, use @'T.pack' . 'show'@.
 --
 -- >>> readTextData (showTextData True) :: Either Text Bool
 -- Left "could not parse: `true'"
 --
--- See @'parseBoundedTextData'@.
+-- >>> readTextData (T.pack (show True)) :: Either Text Bool
+-- Right True
+--
+-- For case-insensitive enumeration parsing, see 'parseBoundedTextData'.
 readTextData :: Read a => Text -> Either Text a
 readTextData = parseMaybeTextData (readMaybe . T.unpack)
 
