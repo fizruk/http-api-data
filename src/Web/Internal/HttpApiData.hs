@@ -226,7 +226,7 @@ showTextData :: TextShow a => a -> Text
 showTextData = T.toLower . showt
 #else
 -- | Render a value using its 'Show' instance and convert the result
--- to lower case. To preserve case, use @'T.pack' . 'show'@.
+-- to lower case. To preserve case, use @Data.Text.pack . show@.
 --
 -- >>> showTextData True
 -- "true"
@@ -395,7 +395,7 @@ parseBoundedHeader bs = case lookupBoundedEnumOf toHeader bs of
 -- Right 1991-06-02
 --
 -- This parser is case sensitive. To preserve the spelling expected by
--- a derived 'Read' instance, use @'T.pack' . 'show'@.
+-- a derived 'Read' instance, use @Data.Text.pack . show@.
 --
 -- >>> readTextData (showTextData True) :: Either Text Bool
 -- Left "could not parse: `true'"
