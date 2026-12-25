@@ -50,6 +50,22 @@ genericSpec = describe "Default (generic) instances" $ do
 urlEncoding :: Spec
 urlEncoding = describe "urlEncoding" $ do
 
+  -- Interleaved form fields from https://github.com/fizruk/http-api-data/issues/144
+  let body = "id=2&caption=red&id=1&caption=blue"
+
+  it "urlDecodeForm preserves the order of values for each key" $ do
+    let form = urlDecodeForm body
+    fmap (lookupAll "id") form `shouldBe` Right ["2", "1"]
+    fmap (lookupAll "caption") form `shouldBe` Right ["red", "blue"]
+
+  it "urlDecodeParams preserves the order of all pairs" $ do
+    urlDecodeParams body `shouldBe`
+      Right [("id", "2"), ("caption", "red"), ("id", "1"), ("caption", "blue")]
+
+  it "urlEncodeFormStable sorts keys and preserves the order of their values" $ do
+    fmap urlEncodeFormStable (urlDecodeForm body) `shouldBe`
+      Right "caption=red&caption=blue&id=2&id=1"
+
   it "urlDecodeForm (urlEncodeForm x) == Right x" $ property $ \(NoEmptyKeyForm x) -> do
     urlDecodeForm (urlEncodeForm x) `shouldBe` Right x
 

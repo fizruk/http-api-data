@@ -201,7 +201,8 @@ instance FromFormKey Natural  where parseFormKey = parseQueryParam
 
 -- | The contents of a form, not yet URL-encoded.
 --
--- 'Form' can be URL-encoded with 'urlEncodeForm' and URL-decoded with 'urlDecodeForm'.
+-- 'urlDecodeForm' groups values by key and preserves their order within
+-- each group. Use 'urlDecodeParams' if you need the order of all pairs.
 newtype Form = Form { unForm :: Map.Map Text [Text] }
   deriving (Eq, Read, Generic, Semigroup, Monoid)
 
@@ -209,14 +210,14 @@ instance Show Form where
   showsPrec d form = showParen (d > 10) $
     showString "fromList " . shows (toListStable form)
 
--- | _NOTE:_ 'toList' is unstable and may result in different key order (but not values).
--- For a stable conversion use 'toListStable'.
+-- | 'fromList' preserves the order of values for each key. 'toList'
+-- keeps that order but makes no guarantee about the order of keys.
 instance IsList Form where
   type Item Form = (Text, Text)
   fromList = Form . Map.fromListWith (flip (<>)) . fmap (\(k, v) -> (k, [v]))
   toList = concatMap (\(k, vs) -> map ((,) k) vs) . Map.toList . unForm
 
--- | A stable version of 'toList'.
+-- | Like 'toList', with keys in ascending order.
 toListStable :: Form -> [(Text, Text)]
 toListStable = sortOn fst . toList
 
@@ -528,14 +529,18 @@ instance NotSupported FromForm t "is a sum type" => GFromForm t (f :+: g) where 
 
 -- | Encode a 'Form' to an @application/x-www-form-urlencoded@ 'BSL.ByteString'.
 --
--- _NOTE:_ this encoding is unstable and may result in different key order
--- (but not values). For a stable encoding see 'urlEncodeFormStable'.
+-- Values for each key appear in the order stored in the 'Form'.
+-- For a specified key order, use 'urlEncodeFormStable'.
 urlEncodeForm :: Form -> BSL.ByteString
 urlEncodeForm = urlEncodeParams . toList
 
 -- | Encode a 'Form' to an @application/x-www-form-urlencoded@ 'BSL.ByteString'.
 --
--- For an unstable (but faster) encoding see 'urlEncodeForm'.
+-- Like 'urlEncodeForm', but sorts the keys in ascending order.
+-- Values for each key retain their order.
+--
+-- >>> urlEncodeFormStable [("tag", "red"), ("sort", "date"), ("tag", "blue")]
+-- "sort=date&tag=red&tag=blue"
 --
 -- Key-value pairs get encoded to @key=value@ and separated by @&@:
 --
@@ -558,7 +563,7 @@ urlEncodeForm = urlEncodeParams . toList
 -- >>> urlEncodeFormStable [("", "")]
 -- ""
 --
--- Everything is escaped with @'escapeURIString' 'isUnreserved'@:
+-- Non-ASCII characters are encoded as UTF-8 and percent-encoded.
 --
 -- >>> urlEncodeFormStable [("fullname", "Andres Löh")]
 -- "fullname=Andres%20L%C3%B6h"
@@ -578,7 +583,12 @@ urlEncodeParams = toLazyByteString . mconcat . intersperse (shortByteString "&")
 
 -- | Decode an @application/x-www-form-urlencoded@ 'BSL.ByteString' to a 'Form'.
 --
--- Key-value pairs get decoded normally:
+-- Values for each key appear in the order in which they were submitted.
+-- Use 'urlDecodeParams' to retain the order of all pairs, including
+-- pairs with different keys.
+--
+-- >>> lookupAll "tag" <$> urlDecodeForm "tag=red&sort=date&tag=blue"
+-- Right ["red","blue"]
 --
 -- >>> urlDecodeForm "name=Greg&lastname=Weber"
 -- Right (fromList [("lastname","Weber"),("name","Greg")])
@@ -598,7 +608,7 @@ urlEncodeParams = toLazyByteString . mconcat . intersperse (shortByteString "&")
 -- >>> urlDecodeForm ""
 -- Right (fromList [])
 --
--- Everything is un-escaped with 'unEscapeString':
+-- Percent-encoded bytes are decoded as UTF-8.
 --
 -- >>> urlDecodeForm "fullname=Andres%20L%C3%B6h"
 -- Right (fromList [("fullname","Andres L\246h")])
@@ -612,7 +622,10 @@ urlDecodeForm = fmap toForm . urlDecodeParams
 
 -- | Decode an @application/x-www-form-urlencoded@ 'BSL.ByteString' to a list of key-value pairs.
 --
--- See also 'urlDecodeForm'.
+-- This preserves the order of all pairs, including repeated keys.
+--
+-- >>> urlDecodeParams "tag=red&sort=date&tag=blue"
+-- Right [("tag","red"),("sort","date"),("tag","blue")]
 urlDecodeParams :: BSL.ByteString -> Either Text [(Text, Text)]
 urlDecodeParams bs = traverse parsePair pairs
   where
@@ -644,8 +657,7 @@ urlDecodeAsForm = fromForm <=< urlDecodeForm
 --
 -- This is effectively @'urlEncodeForm' . 'toForm'@.
 --
--- _NOTE:_ this encoding is unstable and may result in different key order
--- (but not values). For a stable encoding see 'urlEncodeAsFormStable'.
+-- Use 'urlEncodeAsFormStable' to sort the keys in ascending order.
 urlEncodeAsForm :: ToForm a => a -> BSL.ByteString
 urlEncodeAsForm = urlEncodeForm . toForm
 
@@ -660,7 +672,7 @@ urlEncodeAsForm = urlEncodeForm . toForm
 urlEncodeAsFormStable :: ToForm a => a -> BSL.ByteString
 urlEncodeAsFormStable = urlEncodeFormStable . toForm
 
--- | Find all values corresponding to a given key in a 'Form'.
+-- | Find all values for a key in the order stored in the 'Form'.
 --
 -- >>> lookupAll "name" []
 -- []
