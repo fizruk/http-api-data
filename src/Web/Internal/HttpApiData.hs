@@ -862,7 +862,8 @@ instance FromHttpApiData UUID.UUID where
     parseHeader   = maybe (Left "invalid UUID") Right . UUID.fromASCIIBytes
 
 
--- | Lenient parameters. 'FromHttpApiData' combinators always return `Right`.
+-- | Keep a parse error as part of the result. Parsing a @LenientData a@
+-- always succeeds. Use 'getLenientData' to inspect the result for @a@.
 --
 -- @since 0.3.5
 newtype LenientData a = LenientData { getLenientData :: Either Text a }
